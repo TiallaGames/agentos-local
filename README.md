@@ -8,6 +8,8 @@ Your AI agent classifies real deliverables vs. disposable clutter before deliver
 
 [Official Site & Pro](https://tialla.org/agentos/) · [Hosted Remote MCP](https://tialla.org/agentos/mcp) · [Releases](https://github.com/TiallaGames/agentos-local/releases) · [MCPScope Security Audit](https://tialla.org/mcpscope/)
 
+[![MCPScope CI Audit](https://github.com/TiallaGames/agentos-local/actions/workflows/mcp-audit.yml/badge.svg)](https://github.com/TiallaGames/agentos-local/actions/workflows/mcp-audit.yml)
+
 ---
 
 ## Why AgentOS Local?
