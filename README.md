@@ -1,5 +1,7 @@
 # AgentOS Local
 
+![AgentOS Local — Delivery-Aware AI Workspace Guard](https://tialla.org/agentos/og.png)
+
 **Stop guessing which AI-generated files you can delete.**
 
 Your AI agent classifies real deliverables vs. disposable clutter before delivery. Review once in a local visual UI, quarantine safely, and restore anytime.
