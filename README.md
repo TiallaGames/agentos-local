@@ -87,7 +87,7 @@ claude mcp add --transport http agentos-cloud https://tialla.org/agentos/mcp
 
 Core safety is **never** behind a paywall.
 
-| Capability | Free Open Core (MIT) | Founding Pro ($29 one-time · 1-Yr Updates) | Team 5-Seat ($79 one-time · 1-Yr Updates) |
+| Capability | Free Open Core (MIT) | Founding Pro ($9 one-time · 1-Yr Updates) | Team 5-Seat ($25 one-time · 1-Yr Updates) |
 | --- | :---: | :---: | :---: |
 | All 19 MCP tools & `--profile delivery` | ✅ | ✅ | ✅ |
 | Single-workspace Local Visual Review UI | ✅ | ✅ | ✅ |

@@ -142,7 +142,7 @@ input,textarea,select{background:#0f172a;color:var(--text);border:1px solid var(
     <div class="actions">
       <button id="btnScan" class="primary">Run Read-Only Scan</button>
       <button id="btnQuarantinePlan" class="warn">Review Quarantine Plan</button>
-      <a class="btn" href="https://tialla.org/agentos/#pricing" target="_blank" rel="noreferrer" id="upgradeBtn">Upgrade Pro · $29</a>
+      <a class="btn" href="https://tialla.org/agentos/#pricing" target="_blank" rel="noreferrer" id="upgradeBtn">Upgrade Pro · $9</a>
     </div>
   </header>
 
@@ -228,7 +228,7 @@ input,textarea,select{background:#0f172a;color:var(--text);border:1px solid var(
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <button id="btnActivate" class="primary">Activate Offline Key</button>
           <button id="btnDeactivate" class="danger hidden">Remove Key</button>
-          <a class="btn" href="https://tialla.org/agentos/#pricing" target="_blank" rel="noreferrer">Buy Founding Pro ($29) / Team ($79)</a>
+          <a class="btn" href="https://tialla.org/agentos/#pricing" target="_blank" rel="noreferrer">Buy Founding Pro ($9) / Team ($25)</a>
         </div>
       </div>
       <div>
@@ -644,7 +644,7 @@ export async function startReviewUi({ port = 4318 } = {}) {
         if (url.pathname === '/api/workspaces/add') {
           const lic = await getLicenseStatus()
           if (!lic.valid || !lic.features.multiWorkspace) {
-            sendJson(res, 402, { error: 'Multi-Workspace Portfolio Hub requires AgentOS Local Pro ($29 Founding). Visit https://tialla.org/agentos/#pricing' })
+            sendJson(res, 402, { error: 'Multi-Workspace Portfolio Hub requires AgentOS Local Pro ($9 Founding). Visit https://tialla.org/agentos/#pricing' })
             return
           }
           const resolved = path.resolve(String(body.path || ''))
