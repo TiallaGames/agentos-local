@@ -1,0 +1,20 @@
+name: MCPScope Security & Token-Tax Audit
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  audit-hosted-mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Audit AgentOS Cloud Remote MCP via MCPScope
+        uses: TiallaGames/mcpscope@v1
+        with:
+          mcp-url: https://tialla.org/agentos/mcp
+          min-score: '85'
+          max-tokens: '1500'
+          public: 'true'
