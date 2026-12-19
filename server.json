@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.TiallaGames/agentos-local",
+  "title": "AgentOS Local — Delivery-Aware AI Workspace Guard",
+  "description": "Protect real AI deliverables, quarantine disposable workspace clutter safely, restore anytime, and inspect PPTX/XLSX/PDF artifacts.",
+  "repository": {
+    "url": "https://github.com/TiallaGames/agentos-local",
+    "source": "github"
+  },
+  "version": "0.4.0",
+  "websiteUrl": "https://tialla.org/agentos/",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://tialla.org/agentos/mcp"
+    }
+  ]
+}

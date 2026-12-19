@@ -1,0 +1,7 @@
+node_modules/
+.agentos/
+.agentos-test-data/
+.agentos-test-fixtures/
+kimi.plugin.json
+*.log
+*.tmp

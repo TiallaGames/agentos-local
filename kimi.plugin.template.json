@@ -1,0 +1,55 @@
+{
+  "$schema": "https://catalog.msh.team/misc/kimi.plugin.schema.json",
+  "name": "agentos-local",
+  "version": "0.4.0",
+  "description": "Delivery-aware AI workspace guard: pre-delivery classification, deliverable protection, reversible quarantine/restore, handoff reports, cross-session checkpoints, and zero-dep ArtifactQA.",
+  "keywords": [
+    "Agent",
+    "MCP",
+    "AI output lifecycle",
+    "deliverable protection",
+    "quarantine",
+    "restore",
+    "artifact-qa",
+    "taskledger",
+    "local-first"
+  ],
+  "author": "TIALLA",
+  "license": "MIT",
+  "skillInstructions": "",
+  "interface": {
+    "displayName": "AgentOS Local",
+    "shortDescription": "Delivery-aware AI workspace cleanup & deliverable guard",
+    "longDescription": "Your AI agent classifies deliverables vs. disposable clutter before delivery. Review once in the local UI, quarantine safely, restore anytime.",
+    "developerName": "TIALLA",
+    "websiteURL": "https://tialla.org/agentos/",
+    "iconUrl": "https://tialla.org/agentos/icon.svg",
+    "category": "PRODUCTIVITY",
+    "defaultLocale": "en-US",
+    "locales": "./locales/",
+    "tryPrompts": [
+      "Run a read-only scan for disposable AI outputs in this workspace",
+      "Classify all files from this task with output_finalize before delivery",
+      "Inspect this PPTX/XLSX/PDF deliverable with artifact_qa"
+    ],
+    "hostKind": "local",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ]
+  },
+  "skills": "./skills/",
+  "mcpServers": {
+    "agentos-local": {
+      "command": "node",
+      "args": [
+        "./bin/agentos-local.js",
+        "mcp",
+        "--profile",
+        "delivery"
+      ],
+      "env": {}
+    }
+  }
+}
