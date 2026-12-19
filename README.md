@@ -117,6 +117,7 @@ Get a Founding Pro or Team license at [https://tialla.org/agentos/#pricing](http
 - **`approvalDigest` binds plan contents & SHA-256 fingerprints**, but is not cryptographic human authentication — use the Local Visual Review UI (`agentos-local ui`) or explicit chat review before approving execution.
 - **`readyForDelivery` indicates classification completeness only**; it does not guarantee functional tests, visual rendering, or commercial sign-off.
 - **Local-first by default**: your files and paths never leave your machine. Offline Pro keys are verified locally using the embedded Ed25519 public key in `server/license.js`.
+- **Automated CI verification**: our hosted endpoint `https://tialla.org/agentos/mcp` is continuously audited via [`TiallaGames/mcpscope@v1`](https://github.com/TiallaGames/mcpscope) in `.github/workflows/mcp-audit.yml`.
 
 ---
 
