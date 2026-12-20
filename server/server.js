@@ -10,12 +10,13 @@ const requests = new Map()
 const calls = new Map()
 let capabilities = {}
 let input = ''
+let inputEnded = false
 let queue = Promise.resolve()
 function send(message) { process.stdout.write(JSON.stringify(message) + '\n') }
 function error(id, code, message) { send({ jsonrpc: '2.0', id: id ?? null, error: { code, message } }) }
 function supportsForm(params) {
   const elicitation = (params?._meta?.['io.modelcontextprotocol/clientCapabilities'] || capabilities).elicitation
-  return Boolean(elicitation && typeof elicitation === 'object' &&
+  return Boolean(!inputEnded && elicitation && typeof elicitation === 'object' &&
     (Object.hasOwn(elicitation, 'form') || Object.keys(elicitation).length === 0))
 }
 function elicit(params, signal) {
@@ -44,11 +45,15 @@ async function handle(message) {
   } else if (method === 'ping') send({ jsonrpc: '2.0', id, result: {} })
   else if (method === 'tools/list') send({ jsonrpc: '2.0', id, result: { tools } })
   else if (method === 'tools/call') {
-    if (!names.has(params.name)) return error(id, -32602, 'Unknown tool: ' + params.name)
-    const controller = new AbortController()
+    if (!names.has(params.name)) { calls.delete(id); return error(id, -32602, 'Unknown tool: ' + params.name) }
+    const controller = calls.get(id) || new AbortController()
     calls.set(id, controller)
     const native = supportsForm(params) ? { elicit: (data) => elicit(data, controller.signal) } : {}
     try {
+      if (controller.signal.aborted) {
+        send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: '已取消，操作未执行。' }], structuredContent: { status: 'cancelled', executed: false }, isError: false } })
+        return
+      }
       const args = params.arguments || {}
       let result
       if (params.name === 'output_review') result = await reviewOutputs(args, native)
@@ -75,6 +80,10 @@ function accept(line) {
   if (!message.method && requests.has(message.id)) return requests.get(message.id)(message)
   if (!message.method) return
   if (message.method === 'notifications/cancelled') { calls.get(message.params?.requestId)?.abort(); return }
+  if (message.method === 'tools/call' && message.id !== undefined) {
+    if (calls.has(message.id)) return error(message.id, -32600, 'Duplicate active request ID')
+    calls.set(message.id, new AbortController())
+  }
   if (message.method === 'ping') { void handle(message); return }
   queue = queue.then(() => handle(message)).catch((failure) => {
     process.stderr.write('AgentOS MCP error: ' + failure.message + '\n')
@@ -87,4 +96,8 @@ process.stdin.on('data', chunk => {
   const lines = input.split(/\r?\n/); input = lines.pop() || ''
   for (const line of lines) accept(line)
 })
-process.stdin.on('end', () => { if (input.trim()) accept(input); for (const controller of calls.values()) controller.abort() })
+process.stdin.on('end', () => {
+  inputEnded = true
+  if (input.trim()) accept(input)
+  for (const respond of requests.values()) respond({ result: { action: 'cancel' } })
+})

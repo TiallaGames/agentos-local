@@ -102,6 +102,16 @@ test('双向 MCP：自动弹表单、等待时响应 ping、用户取消和无�
     assert.equal(saved.isError, false)
     assert.equal(saved.structuredContent.review.status, 'deferred')
     assert.equal(forms, 1)
+    let queuedResult
+    const queued = client({ elicitation: { form: {} } }, async (_form, { call, send, currentId }) => {
+      const pending = call('tools/call', { name: 'output_track', arguments: { path: 'does-not-exist.tmp', kind: 'test', disposition: 'disposable', reason: '应在排队时取消' } })
+      send({ method: 'notifications/cancelled', params: { requestId: currentId + 1 } })
+      queuedResult = pending
+      return { action: 'cancel' }
+    })
+    await queued.init()
+    await queued.call('tools/call', { name: 'output_review', arguments: {} })
+    assert.equal((await queuedResult).structuredContent.status, 'cancelled')
     const cancelled = client({ elicitation: { form: {} } }, (_form, { send, currentId }) => {
       send({ method: 'notifications/cancelled', params: { requestId: currentId } })
     })
