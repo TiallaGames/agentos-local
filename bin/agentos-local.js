@@ -25,8 +25,13 @@ if (!cmd || cmd === 'mcp') {
   const { installCodex } = await import('../server/install-codex.js')
   await installCodex()
 } else if (cmd === 'review') {
-  const { openReview } = await import('../server/review-launcher.js')
-  console.log(JSON.stringify(await openReview({ openBrowser: !args.includes('--no-open') })))
+  if (args.includes('--browser')) {
+    const { openReview } = await import('../server/review-launcher.js')
+    console.log(JSON.stringify(await openReview({ openBrowser: true })))
+  } else {
+    const { reviewOutputs } = await import('../server/native-review.js')
+    console.log(JSON.stringify(await reviewOutputs(), null, 2))
+  }
 } else if (cmd === 'ui') {
   const port = Number(flagValue('--port') || process.env.AGENTOS_UI_PORT || 4318)
   const { startReviewUi } = await import('../server/ui.js')
@@ -58,12 +63,12 @@ if (!cmd || cmd === 'mcp') {
     throw new Error(`Unknown license command: ${sub}`)
   }
 } else if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
-  console.log(`AgentOS Local v0.5.0 — Delivery-Aware AI Workspace Guard
+  console.log(`AgentOS Local v0.6.0 — Delivery-Aware AI Workspace Guard
 
 Usage:
   agentos-local [mcp] [--profile delivery|full] [--workspace <dir>]
   agentos-local ui [--port 4318] [--workspace <dir>]
-  agentos-local review [--workspace <dir>] [--no-open]
+  agentos-local review [--workspace <dir>] [--browser]
   agentos-local install-codex
   agentos-local scan [--min-age 0] [--include-protected] [--workspace <dir>]
   agentos-local tool <tool_name> '<json>'

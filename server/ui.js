@@ -606,7 +606,7 @@ export async function startReviewUi({ port = 4318 } = {}) {
         return
       }
       if (req.method === 'GET' && url.pathname === '/api/health') {
-        sendJson(res, 200, { ok: true, version: '0.5.0', instanceId, workspaceRoot: WORKSPACE_ROOT })
+        sendJson(res, 200, { ok: true, version: '0.6.0', instanceId, workspaceRoot: WORKSPACE_ROOT })
         return
       }
       if (req.method === 'GET' && url.pathname === '/api/overview') {

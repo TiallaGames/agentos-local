@@ -41,16 +41,16 @@ Measured strictly read-only (`agentos-local scan --min-age 0`, zero files moved 
 
 ## Quick Start (Zero Dependencies · Node.js 20+)
 
-### Codex 会话收尾与累计审核（0.5.0）
+### Codex / Claude Code 会话内精简审核（0.6.0）
 
 运行 `node bin/agentos-local.js install-codex` 安装或更新本地插件。在 Codex 的 **Settings > Hooks** 审核插件的 `SessionStart` 与 `Stop` 回调。宿主要求对新回调及其代码更新重新审核，安装本身不等于回调已经启用。已启用后会按以下流程运行。
 
 1. AI 准备结束任务时，插件追加一次固定收尾问题，要求登记本轮文件用途、清理建议和依据。不读取或复制完整聊天记录，不新建清理脚本。
 2. AI 调用 `output_finalize`，附带回调给出的 `sessionId` 和 `turnId`。只读任务用 `items: []` 与 `noOutputsReason`，无需伪造文件。
-3. 收尾完成后，插件打开本地审核页。用户可保留、延期、重新审核，或确认移入隔离区。未处理记录持续累计，不因关闭界面、切换会话、重复登记或重启而丢失。变更内容需重新登记审核。
+3. MCP `output_finalize` 登记后使用宿主的原生表单展示路径、大小与建议，每页最多 20 项，默认不勾选。可批量保留、延期或隔离；隔离另弹一次确认。不支持表单的宿主返回会话内列表，绝不自动打开浏览器。未处理记录持续累计，文件变化后需重新登记审核。
 4. 隔离、恢复与永久清除均使用插件内置操作。永久清除仍需单独确认。插件不会让 AI 生成 `.ps1`、`.bat` 或 Python 清理脚本，也不会因登记完成而自动删除。
 
-审核页显示当前工作区的累计记录。`node bin/agentos-local.js review --workspace /path/to/project` 可重新打开。固定问题每轮至多追加一次，避免循环追问；子任务不另行弹窗。回调启动失败会显示实际错误，记录仍留在 `.agentos/`。
+用户要求重新审核时调用 MCP `output_review`。取消或跳过不会导致任务报错，延期记录会保留。永久清除另用原生表单输入“永久删除”确认，不与隔离混在一起。CLI `review` 只显示精简列表；只有明确运行 `review --browser` 才打开旧页面。Claude Code 可通过 `claude --plugin-dir /path/to/agentos-local` 加载；仓库同时包含原生 Claude 插件清单、MCP 与 Hooks。具体表单样式由宿主决定。
 
 `source` 指用户要维护的项目源码。一次性 QA 脚本、排错脚本、截图、清理清单和审计报告按实际用途登记为 `test`、`scratch` 或 `log`，不因扩展名是代码或文档而永久保护。最新安装包及用户需要的交付物保持保护。运行记录集中在 `.agentos/`，无需在项目里再生成清理报告。
 
@@ -61,8 +61,8 @@ cd agentos-local
 # 1. Run a strictly read-only scan on any project workspace
 node bin/agentos-local.js scan --workspace /path/to/your/project
 
-# 2. Launch the Local Visual Review & Quarantine Dashboard (http://127.0.0.1:4318)
-node bin/agentos-local.js ui --workspace /path/to/your/project
+# 2. Print the compact queue; use the MCP output_review tool for native host UI
+node bin/agentos-local.js review --workspace /path/to/your/project
 
 # 3. Run full 12-suite verification tests (zero npm/pip installs required)
 npm test
@@ -70,7 +70,7 @@ npm test
 
 ### Connect to Claude Code / Cursor / Kimi / Antigravity / LATIA-Agent
 
-**Option A — Lean Delivery Profile (`--profile delivery`, 8 tools, ~1,499 tokens/turn):**
+**Option A — Lean Delivery Profile (`--profile delivery`, 9 tools):**
 
 ```json
 {
@@ -86,7 +86,7 @@ npm test
 }
 ```
 
-**Option B — Full Suite (`--profile full`, 19 tools, ~3,163 tokens/turn)** — includes `TaskLedger`, `EvidencePack`, `EnvDoctor`, zero-dep `ArtifactQA`, and `AgentReceipt`.
+**Option B — Full Suite (`--profile full`, 20 tools)** — includes `TaskLedger`, `EvidencePack`, `EnvDoctor`, zero-dep `ArtifactQA`, and `AgentReceipt`.
 
 **Option C — Zero-Install Hosted Remote MCP (ArtifactQA + HTTP Receipt Verifier + Policy Templates):**
 

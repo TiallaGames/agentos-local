@@ -5,6 +5,7 @@ import { artifactQa } from './artifact.js'
 import { receiptVerify } from './receipt.js'
 import { outputClean, outputFinalize, outputList, outputPurge, outputRestore, outputScan, outputTrack } from './outputledger.js'
 import { outputHandoffReport } from './handoff.js'
+import { reviewOutputs } from './native-review.js'
 
 const object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false })
 const string = (description) => ({ type: 'string', description })
@@ -15,6 +16,7 @@ const projectPath = { ...string('Workspace-relative project directory'), default
 
 export const DELIVERY_TOOL_NAMES = new Set([
   'output_finalize',
+  'output_review',
   'output_track',
   'output_scan',
   'output_clean',
@@ -25,6 +27,12 @@ export const DELIVERY_TOOL_NAMES = new Set([
 ])
 
 export const tools = [
+  {
+    name: 'output_review',
+    description: 'Show a compact, host-native review checklist. The user can keep, defer or confirm reversible quarantine. Never opens a browser. Cancel preserves the queue; permanent deletion is not offered.',
+    inputSchema: object({ limit: { type: 'integer', minimum: 1, maximum: 20, default: 12 }, offset: { type: 'integer', minimum: 0, default: 0 }, includeKept: { type: 'boolean', default: false } }),
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
   {
     name: 'taskledger_checkpoint',
     description: 'Save a persistent task checkpoint (objective, nextStep, decisions, commands, tests, and file SHA-256 hashes) for cross-session resume.',
@@ -215,6 +223,7 @@ export function getToolsForProfile(profile = 'full') {
 }
 
 export const handlers = {
+  output_review: reviewOutputs,
   taskledger_checkpoint: taskledgerCheckpoint,
   taskledger_resume: taskledgerResume,
   taskledger_event: taskledgerEvent,

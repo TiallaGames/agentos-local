@@ -489,6 +489,7 @@ async function cleanUnlocked(args) {
         const target = await resolveExisting(input)
         const record = registry.artifacts.find((item) => item.path === target.relative)
         const snap = await snapshot(target.absolute, true)
+        if (record?.current?.fingerprint && record.current.fingerprint !== snap.fingerprint) throw new Error('文件内容已变化，请先重新登记后审核')
         const classification = classificationFor(target.relative, snap.kind, record, policy)
         if (classification.disposition !== 'disposable') throw new Error(classification.reason)
         assertRegisteredChildren(target.relative, registry, policy)

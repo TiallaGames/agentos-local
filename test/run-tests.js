@@ -237,6 +237,7 @@ await assert.rejects(
   /文件已变化/,
 )
 assert.ok(await fs.lstat(qaDirectory))
+await handlers.output_track({ taskId: 'output-test', path: temporaryRelative, kind: 'test', disposition: 'disposable', reason: '测试内容变化后重新登记并审核' })
 const cleanPlan = await handlers.output_clean({ paths: [temporaryRelative, qaRelative] })
 const quarantined = await handlers.output_clean({
   dryRun: false, planId: cleanPlan.planId, approvalDigest: cleanPlan.approvalDigest,
@@ -310,8 +311,8 @@ await testMcp()
   while (!resMap.has(1) && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20))
   child.stdin.end()
   child.kill()
-  assert.equal(resMap.get(1)?.result?.tools?.length, 8)
-  passed('MCP --profile delivery 精简低 Token 税模式', '8 个核心交付与清理工具')
+  assert.equal(resMap.get(1)?.result?.tools?.length, 9)
+  passed('MCP --profile delivery 精简低 Token 税模式', '9 个核心交付与清理工具')
 }
 
 // Test Handoff Report (JSON/MD free, HTML Pro-gated) + Ed25519 Offline License

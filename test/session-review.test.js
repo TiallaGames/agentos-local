@@ -27,9 +27,9 @@ test('会话只追加一次收尾，累计、重启恢复、内容变化和人�
     await outputFinalize({ sessionId: 'session-1', turnId: 'turn-1', prepareCleanup: false,
       items: [{ path: 'qa.js', kind: 'test', disposition: 'disposable', reason: '一次性 QA 脚本' }] })
     assert.deepEqual(await handleLifecycleEvent({ ...event, stop_hook_active: true }, options), {})
-    assert.equal(popups, 1)
+    assert.equal(popups, 0)
     await handleLifecycleEvent({ ...event, stop_hook_active: true }, options)
-    assert.equal(popups, 1)
+    assert.equal(popups, 0)
     const first = (await outputReview()).items[0]
     await outputReview({ action: 'decide', path: 'qa.js', fingerprint: first.current.fingerprint, decision: 'deferred' })
     assert.equal((await outputReview()).deferredCount, 1)
@@ -47,9 +47,9 @@ test('会话只追加一次收尾，累计、重启恢复、内容变化和人�
     assert.equal((await outputClean({ paths: ['qa.js'] })).planned, false)
     await outputFinalize({ sessionId: 'session-1', turnId: 'turn-2', items: [], noOutputsReason: '只读问答' })
     await handleLifecycleEvent({ ...event, turn_id: 'turn-2' }, options)
-    assert.equal(popups, 2)
+    assert.equal(popups, 0)
     await handleLifecycleEvent({ ...event, agent_id: 'child', turn_id: 'child' }, options)
-    assert.equal(popups, 2)
+    assert.equal(popups, 0)
 
     const cli = fileURLToPath(new URL('../server/cli.js', import.meta.url))
     const childResult = await new Promise((resolve, reject) => {

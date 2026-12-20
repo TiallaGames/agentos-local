@@ -1,10 +1,17 @@
 {
   "name": "agentos-local",
-  "version": "0.5.0",
-  "description": "会话结束主动登记 AI 产出，弹出本地审核队列并累计延期项目。",
-  "author": {"name": "TIALLA"},
+  "version": "0.6.0",
+  "description": "会话结束主动登记产出，使用宿主内原生勾选列表审核并累计延期项目。",
+  "author": {
+    "name": "TIALLA"
+  },
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",
   "mcpServers": "./.mcp.json",
-  "interface": {"displayName": "AgentOS Local", "shortDescription": "会话收尾与累计清理审核", "developerName": "TIALLA", "category": "Developer Tools"}
+  "interface": {
+    "displayName": "AgentOS Local",
+    "shortDescription": "会话收尾与累计清理审核",
+    "developerName": "TIALLA",
+    "category": "Developer Tools"
+  }
 }

@@ -1,0 +1,12 @@
+{
+  "name": "agentos-local",
+  "version": "0.6.0",
+  "description": "会话内精简产出审核：勾选、保留、延期和经确认的可恢复隔离。",
+  "author": {"name": "TIALLA"},
+  "mcpServers": {
+    "agentos_local": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/agentos-local.js", "mcp", "--profile", "full"]
+    }
+  }
+}
