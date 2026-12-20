@@ -34,7 +34,7 @@ async function handle(message) {
       result: {
         protocolVersion: params.protocolVersion || '2024-11-05',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'agentos-local', version: '0.4.0' },
+        serverInfo: { name: 'agentos-local', version: '0.5.0' },
         instructions: 'Local-first delivery-aware AI workspace guard. Only workspace paths are accepted. Call output_finalize before delivering files to separate deliverables from disposable clutter. Quarantine and permanent purge require an explicit user-approved plan.',
       },
     })

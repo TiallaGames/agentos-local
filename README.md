@@ -6,7 +6,7 @@
 
 Your AI agent classifies real deliverables vs. disposable clutter before delivery. Review once in a local visual UI, quarantine safely, and restore anytime.
 
-[Official Site & Pro](https://tialla.org/agentos/) · [Hosted Remote MCP](https://tialla.org/agentos/mcp) · [Releases](https://github.com/TiallaGames/agentos-local/releases) · [MCPScope Security Audit](https://tialla.org/mcpscope/)
+[Official site & TIALLA account](https://tialla.org/agentos/) · [Hosted Remote MCP](https://tialla.org/agentos/mcp) · [Releases](https://github.com/TiallaGames/agentos-local/releases) · [MCPScope Security Audit](https://tialla.org/mcpscope/)
 
 [![MCPScope CI Audit](https://github.com/TiallaGames/agentos-local/actions/workflows/mcp-audit.yml/badge.svg)](https://github.com/TiallaGames/agentos-local/actions/workflows/mcp-audit.yml)
 
@@ -40,6 +40,19 @@ Measured strictly read-only (`agentos-local scan --min-age 0`, zero files moved 
 ---
 
 ## Quick Start (Zero Dependencies · Node.js 20+)
+
+### Codex 会话收尾与累计审核（0.5.0）
+
+运行 `node bin/agentos-local.js install-codex` 安装或更新本地插件。在 Codex 的 **Settings > Hooks** 审核插件的 `SessionStart` 与 `Stop` 回调。宿主要求对新回调及其代码更新重新审核，安装本身不等于回调已经启用。已启用后会按以下流程运行。
+
+1. AI 准备结束任务时，插件追加一次固定收尾问题，要求登记本轮文件用途、清理建议和依据。不读取或复制完整聊天记录，不新建清理脚本。
+2. AI 调用 `output_finalize`，附带回调给出的 `sessionId` 和 `turnId`。只读任务用 `items: []` 与 `noOutputsReason`，无需伪造文件。
+3. 收尾完成后，插件打开本地审核页。用户可保留、延期、重新审核，或确认移入隔离区。未处理记录持续累计，不因关闭界面、切换会话、重复登记或重启而丢失。变更内容需重新登记审核。
+4. 隔离、恢复与永久清除均使用插件内置操作。永久清除仍需单独确认。插件不会让 AI 生成 `.ps1`、`.bat` 或 Python 清理脚本，也不会因登记完成而自动删除。
+
+审核页显示当前工作区的累计记录。`node bin/agentos-local.js review --workspace /path/to/project` 可重新打开。固定问题每轮至多追加一次，避免循环追问；子任务不另行弹窗。回调启动失败会显示实际错误，记录仍留在 `.agentos/`。
+
+`source` 指用户要维护的项目源码。一次性 QA 脚本、排错脚本、截图、清理清单和审计报告按实际用途登记为 `test`、`scratch` 或 `log`，不因扩展名是代码或文档而永久保护。最新安装包及用户需要的交付物保持保护。运行记录集中在 `.agentos/`，无需在项目里再生成清理报告。
 
 ```bash
 git clone https://github.com/TiallaGames/agentos-local.git
@@ -83,21 +96,23 @@ claude mcp add --transport http agentos-cloud https://tialla.org/agentos/mcp
 
 ---
 
-## Free Open Core vs. Pro
+## Free local tools and optional hosted reviews
 
 Core safety is **never** behind a paywall.
 
-| Capability | Free Open Core (MIT) | Founding Pro ($9 one-time · 1-Yr Updates) | Team 5-Seat ($25 one-time · 1-Yr Updates) |
-| --- | :---: | :---: | :---: |
-| All 19 MCP tools & `--profile delivery` | ✅ | ✅ | ✅ |
-| Single-workspace Local Visual Review UI | ✅ | ✅ | ✅ |
-| Reversible Quarantine, Partial Restore & Guarded Purge | ✅ | ✅ | ✅ |
-| Zero-dep `.pptx` / `.xlsx` / `.pdf` ArtifactQA | ✅ | ✅ | ✅ |
-| JSON & Markdown Delivery Handoff Reports | ✅ | ✅ | ✅ |
-| **Multi-Workspace Portfolio Hub** (monitor unlimited projects) | — | ✅ | ✅ (5 seats) |
-| **Branded Standalone HTML Delivery Certificates** | — | ✅ | ✅ |
-| **Custom Protection & Retention Policies (`.agentos/policy.json`)** | — | ✅ | ✅ |
-| **100% Offline Ed25519 License Key** (zero telemetry) | — | ✅ | ✅ |
+Local output tracking, cumulative review, quarantine and recovery remain free. Local model and BYOK requests are not metered by AgentOS; your provider may charge separately.
+
+Verified [TIALLA accounts](https://tialla.org/agentos/#account) share hosted review allowance across devices:
+
+| Hosted plan | Allowance | Price |
+| --- | --- | --- |
+| Free | 20 reviews per UTC calendar month | Free |
+| Pro | 100 additional reviews per paid monthly period; unused period allowance expires | CNY 19 or USD 3 / month |
+| Review pack | 50 non-expiring reviews; no automatic renewal | CNY 9.90 or USD 1.50 once |
+
+Only successful hosted classifications consume a review. Idempotent retries do not double-charge; failures, cancellation and timeouts release reservations. The hosted form sends only the relative paths and purpose notes you explicitly submit. Results are stored in your TIALLA account. It never deletes local files. Purchase availability follows current inference capacity and the account's regional offer.
+
+Hosted Pro is distinct from legacy offline Pro/Team licenses. Existing offline keys remain supported under their original terms; the old checkout is closed. Legacy portfolio, custom policy and HTML certificate features continue to use the offline license. Hosted review subscriptions do not unlock these separate legacy features.
 
 Activate an offline key anytime:
 
@@ -105,7 +120,7 @@ Activate an offline key anytime:
 node bin/agentos-local.js license activate AOS1.<your-key>
 ```
 
-Get a Founding Pro or Team license at [https://tialla.org/agentos/#pricing](https://tialla.org/agentos/#pricing).
+See [current pricing and service terms](https://tialla.org/agentos/#pricing). Subscription cancellation and invoice management use the TIALLA account's billing portal.
 
 ---
 
@@ -116,7 +131,7 @@ Get a Founding Pro or Team license at [https://tialla.org/agentos/#pricing](http
 - **`ttlHours` is ledger metadata only**; there is no silent background auto-delete daemon.
 - **`approvalDigest` binds plan contents & SHA-256 fingerprints**, but is not cryptographic human authentication — use the Local Visual Review UI (`agentos-local ui`) or explicit chat review before approving execution.
 - **`readyForDelivery` indicates classification completeness only**; it does not guarantee functional tests, visual rendering, or commercial sign-off.
-- **Local-first by default**: your files and paths never leave your machine. Offline Pro keys are verified locally using the embedded Ed25519 public key in `server/license.js`.
+- **Local-first by default**: local tools do not upload workspace files. Using a cloud model or the optional hosted review sends the selected request context or explicitly submitted metadata to that service. Offline Pro keys are verified locally using the embedded public key in `server/license.js`.
 - **Automated CI verification**: our hosted endpoint `https://tialla.org/agentos/mcp` is continuously audited via [`TiallaGames/mcpscope@v1`](https://github.com/TiallaGames/mcpscope) in `.github/workflows/mcp-audit.yml`.
 
 ---

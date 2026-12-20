@@ -1,0 +1,1 @@
+{"mcpServers":{"agentos_local":{"command":"node","args":["${PLUGIN_ROOT}/bin/agentos-local.js","mcp","--profile","full"]}}}

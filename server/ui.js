@@ -14,6 +14,8 @@ import {
   outputClean, outputList, outputPurge, outputRestore, outputScan, outputTrack,
 } from './outputledger.js'
 import { taskledgerList } from './taskledger.js'
+import { outputReview } from './outputledger.js'
+import { publishReviewEndpoint } from './review-launcher.js'
 
 function sendJson(res, status, data) {
   const body = JSON.stringify(data)
@@ -162,6 +164,10 @@ input,textarea,select{background:#0f172a;color:var(--text);border:1px solid var(
   </div>
 
   <section id="tab-review" class="panel">
+    <h2>本轮及累计待处理产出</h2>
+    <p id="reviewSummary" style="color:var(--muted)"></p>
+    <p>关闭窗口或选择“稍后处理”会保留记录，下次继续审核。登记和延期均不会删除文件。</p>
+    <div id="reviewQueue" style="overflow:auto;margin-bottom:24px"></div>
     <div class="notice">
       <strong>Human-in-the-Loop Safety:</strong> Read-only scans never move or delete files. Quarantine moves disposable items to <code>.agentos/quarantine</code> so you can restore anytime. Disk space is only freed after a separate irreversible Purge confirmation.
     </div>
@@ -302,8 +308,33 @@ document.querySelectorAll('.tab').forEach(btn=>{
   };
 });
 
+function renderReviewQueue(){
+  const queue=state.reviewQueue||{items:[],pendingCount:0,deferredCount:0,keptCount:0};
+  document.getElementById('reviewSummary').textContent='待审核 '+queue.pendingCount+' 项 · 延期 '+queue.deferredCount+' 项 · 已选择保留 '+queue.keptCount+' 项';
+  document.getElementById('reviewQueue').innerHTML=queue.items.length?'<table><thead><tr><th>文件</th><th>用途与依据</th><th>体积</th><th>状态</th><th>处理</th></tr></thead><tbody>'+queue.items.map((item,index)=>
+    '<tr><td><code>'+esc(item.path)+'</code><br/><small>'+esc(item.taskId)+'</small></td><td>'+esc(item.reason)+'</td><td>'+fmtBytes(item.current?.sizeBytes||0)+'</td><td>'+esc(({pending:'待审核',deferred:'稍后处理',kept:'保留'})[item.reviewState]||'待审核')+'</td><td>'+
+    '<button data-review-index="'+index+'" data-review-action="deferred">稍后处理</button> <button data-review-index="'+index+'" data-review-action="kept">保留</button> <button data-review-index="'+index+'" data-review-action="pending">重新审核</button>'+
+    (item.disposition==='disposable'&&item.reviewState==='pending'?' <button data-review-index="'+index+'" data-review-action="clean">移入隔离区</button>':'')+'</td></tr>').join('')+'</tbody></table>':'<p>目前没有需要审核的文件。</p>';
+  document.querySelectorAll('[data-review-index]').forEach(button=>button.onclick=async()=>{
+    const item=queue.items[Number(button.dataset.reviewIndex)];
+    try{
+      if(button.dataset.reviewAction==='clean'){
+        const plan=await api('/api/clean/plan',{method:'POST',body:JSON.stringify({paths:[item.path]})});
+        if(!plan.planned)throw new Error(plan.message||'文件需要重新登记后审核');
+        openModal('<h3>确认移入隔离区？</h3><p>'+esc(item.path)+'</p><p>体积 '+fmtBytes(plan.totalBytes)+'。可恢复，暂不释放磁盘空间。</p><button id="reviewConfirmClean">确认移入隔离区</button>');
+        document.getElementById('reviewConfirmClean').onclick=async()=>{
+          try{await api('/api/clean/apply',{method:'POST',body:JSON.stringify({planId:plan.planId,approvalDigest:plan.approvalDigest})});closeModal();await refresh()}catch(e){toast(e.message)}
+        };
+      }else{
+        await api('/api/review/decide',{method:'POST',body:JSON.stringify({path:item.path,fingerprint:item.current.fingerprint,decision:button.dataset.reviewAction})});
+        await refresh();
+      }
+    }catch(e){toast(e.message)}
+  });
+}
 function render(){
   if(!state) return;
+  renderReviewQueue();
   const lic = state.license;
   const pill = document.getElementById('tierPill');
   if(lic.valid){
@@ -334,7 +365,7 @@ function render(){
     current:{sizeBytes:i.sizeBytes}, status:'scanned'
   }));
   const combined = [...active.map(a=>({...a, source:'registry'})), ...extraScanned];
-  const dispAll = combined.filter(x=>x.disposition==='disposable');
+  const dispAll = combined.filter(x=>x.disposition==='disposable').filter((item,index,all)=>!all.some(parent=>parent!==item&&item.path.startsWith(parent.path+'/')));
 
   document.getElementById('kDeliv').textContent = deliv.length;
   document.getElementById('kDelivBytes').textContent = fmtBytes(deliv.reduce((s,x)=>s+(x.current?.sizeBytes||0),0));
@@ -460,7 +491,7 @@ document.getElementById('btnScan').onclick = async ()=>{
 
 document.getElementById('btnQuarantinePlan').onclick = async ()=>{
   try{
-    const trackedPaths = state.outputs.artifacts.filter(a=>a.status==='active'&&a.disposition==='disposable').map(a=>a.path);
+    const trackedPaths = state.outputs.artifacts.filter(a=>a.status==='active'&&a.disposition==='disposable'&&!['kept','deferred'].includes(a.userReview?.state)).map(a=>a.path);
     const scannedPaths = lastScanItems.filter(i=>i.disposition==='disposable').map(i=>i.path);
     const paths = [...new Set([...trackedPaths, ...scannedPaths])];
     if(!paths.length){ toast('No disposable items ready for quarantine. Mark items Disposable or Run Read-Only Scan first.'); return; }
@@ -557,11 +588,17 @@ refresh();
 }
 
 export async function startReviewUi({ port = 4318 } = {}) {
+  const instanceId = randomBytes(20).toString('hex')
   const csrfToken = randomBytes(24).toString('hex')
   const html = renderDashboardHtml(csrfToken)
 
   const server = http.createServer(async (req, res) => {
     try {
+      const origin = `http://127.0.0.1:${server.address().port}`
+      if (req.headers.host !== `127.0.0.1:${server.address().port}` || (req.headers.origin && req.headers.origin !== origin)) {
+        sendJson(res, 403, { error: 'Local review origin required' })
+        return
+      }
       const url = new URL(req.url || '/', 'http://127.0.0.1')
       if (req.method === 'GET' && url.pathname === '/') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -569,7 +606,7 @@ export async function startReviewUi({ port = 4318 } = {}) {
         return
       }
       if (req.method === 'GET' && url.pathname === '/api/health') {
-        sendJson(res, 200, { ok: true, version: '0.4.0', workspaceRoot: WORKSPACE_ROOT })
+        sendJson(res, 200, { ok: true, version: '0.5.0', instanceId, workspaceRoot: WORKSPACE_ROOT })
         return
       }
       if (req.method === 'GET' && url.pathname === '/api/overview') {
@@ -585,6 +622,7 @@ export async function startReviewUi({ port = 4318 } = {}) {
         const workspaces = await Promise.all(regWorkspaces.map((w) => summarizeOtherWorkspace(w.path)))
         sendJson(res, 200, {
           workspaceRoot: WORKSPACE_ROOT,
+          reviewQueue: await outputReview(),
           license,
           outputs,
           batches,
@@ -601,6 +639,10 @@ export async function startReviewUi({ port = 4318 } = {}) {
           return
         }
         const body = await readBody(req)
+        if (url.pathname === '/api/review/decide') {
+          sendJson(res, 200, await outputReview({ ...body, action: 'decide' }))
+          return
+        }
         if (url.pathname === '/api/scan') {
           sendJson(res, 200, await outputScan({ projectPath: '.', minAgeMinutes: body.minAgeMinutes ?? 0, includeProtected: Boolean(body.includeProtected) }))
           return
@@ -670,5 +712,6 @@ export async function startReviewUi({ port = 4318 } = {}) {
     server.once('error', reject)
     server.listen(port, '127.0.0.1', resolve)
   })
+  await publishReviewEndpoint(server, instanceId)
   return server
 }

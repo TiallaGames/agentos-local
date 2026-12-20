@@ -3,11 +3,14 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import path from 'node:path'
+import os from 'node:os'
+import { rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_DIR = path.resolve(TEST_DIR, '..')
-const WORKSPACE = path.resolve(TEST_DIR, '../../../..')
+const WORKSPACE = await fs.mkdtemp(path.join(os.tmpdir(), 'agentos-suite-'))
+process.once('exit', () => rmSync(WORKSPACE, { recursive: true, force: true }))
 const FIXTURES = path.join(WORKSPACE, '.agentos-test-fixtures')
 const TEST_DATA = path.join(WORKSPACE, '.agentos-test-data')
 process.env.AGENTOS_WORKSPACE_ROOT = WORKSPACE
@@ -104,6 +107,9 @@ assert.equal(evidenceSources.sources.length, 1)
 assert.equal(evidenceSources.sources[0].chunks, undefined)
 passed('EvidencePack 全文落盘、相关片段检索与来源列表', `${ingested.chunkCount} 个片段`)
 
+await fs.mkdir(path.join(WORKSPACE, 'app'))
+await fs.writeFile(path.join(WORKSPACE, 'app/package.json'), JSON.stringify({ scripts: { lint: 'node lint.js', build: 'node lint.js' } }))
+await fs.writeFile(path.join(WORKSPACE, 'app/lint.js'), 'process.exit(0)\n')
 const diagnosis = await handlers.env_diagnose({ projectPath: 'app', log: 'npm error ERESOLVE unable to resolve dependency tree' })
 assert.equal(diagnosis.runtimes.node.available, true)
 assert.equal(diagnosis.runtimes.npm.available, true)

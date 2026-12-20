@@ -135,8 +135,11 @@ export const tools = [
       taskId,
       createdBy: { ...string('Agent or author name'), default: 'agent' },
       prepareCleanup: { type: 'boolean', default: true, description: 'Prepare a read-only quarantine plan for disposable items without moving files' },
+      sessionId: string('Session ID supplied by the Stop hook'),
+      turnId: string('Turn ID supplied by the Stop hook'),
+      noOutputsReason: string('Required when no files were produced'),
       items: {
-        type: 'array', minItems: 1, maxItems: 100,
+        type: 'array', minItems: 0, maxItems: 100,
         items: object({
           path: string('Existing workspace file or directory'),
           kind: { type: 'string', enum: ['deliverable', 'source', 'intermediate', 'test', 'cache', 'log', 'scratch', 'unknown'] },

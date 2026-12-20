@@ -1,6 +1,6 @@
 {
   "name": "agentos-local",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Delivery-aware AI workspace guard (MCP server + CLI + local visual review UI). Protect real deliverables, quarantine disposable AI clutter, restore anytime.",
   "keywords": [
@@ -20,6 +20,9 @@
     "agentos-local": "./bin/agentos-local.js"
   },
   "files": [
+    ".codex-plugin/",
+    ".mcp.json",
+    "hooks/",
     "bin/",
     "server/",
     "skills/",
@@ -35,7 +38,7 @@
     "ui": "node bin/agentos-local.js ui",
     "scan": "node bin/agentos-local.js scan",
     "cli": "node server/cli.js",
-    "test": "node test/run-tests.js && node test/manifest-smoke.js"
+    "test": "node --test test/session-review.test.js && node test/run-tests.js && node test/manifest-smoke.js"
   },
   "engines": {
     "node": ">=20.0.0"

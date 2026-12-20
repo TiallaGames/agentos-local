@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { withFileLock } from './lock.js'
+import { recordSessionReview } from './session-review.js'
 import {
   DATA_DIR, WORKSPACE_ROOT, appendJsonl, boundedInteger, existingWorkspacePath, hashText, now,
   readJson, relativeWorkspace, requiredString, resolveWorkspace, safeId, writeJsonAtomic,
@@ -131,6 +133,10 @@ function classificationFor(relative, kind, record, policy = null) {
     if (record.status === 'quarantined' || record.status === 'purged') {
       return { disposition: 'protected', reason: `当前状态为 ${record.status}`, source: 'registry' }
     }
+    if (record.userReview?.fingerprint === record.current?.fingerprint) {
+      if (record.userReview.state === 'kept') return { disposition: 'protected', reason: '用户选择保留', source: 'user' }
+      if (record.userReview.state === 'deferred') return { disposition: 'review', reason: '用户选择稍后处理', source: 'user' }
+    }
     return { disposition: record.disposition, reason: record.reason, source: 'registry' }
   }
   return ruleClassification(relative, kind, policy)
@@ -194,6 +200,10 @@ function publicRecord(record) {
 }
 
 export async function outputTrack(args) {
+  return withFileLock(REGISTRY_FILE, () => trackUnlocked(args))
+}
+
+async function trackUnlocked(args) {
   ensureDataLocation()
   const target = await resolveExisting(args.path)
   const kind = args.kind || 'unknown'
@@ -225,6 +235,7 @@ export async function outputTrack(args) {
     createdAt: existing?.createdAt || timestamp,
     updatedAt: timestamp,
     current,
+    userReview: existing?.current?.fingerprint === current.fingerprint ? existing.userReview : null,
     history: [...(existing?.history || []), ...(existing?.current ? [{ at: existing.updatedAt, ...existing.current }] : [])].slice(-10),
   }
   if (existing) Object.assign(existing, record)
@@ -237,7 +248,8 @@ export async function outputTrack(args) {
 
 export async function outputFinalize(args) {
   ensureDataLocation()
-  if (!Array.isArray(args.items) || args.items.length === 0 || args.items.length > 100) throw new Error('交付前分类必须提供 1–100 个明确产出')
+  if (!Array.isArray(args.items) || args.items.length > 100) throw new Error('交付前分类必须提供 0–100 个明确产出')
+  if (!args.items.length && !String(args.noOutputsReason || '').trim()) throw new Error('没有新增产出时请提供 noOutputsReason')
   const taskId = safeId(args.taskId || 'main')
   const recorded = []
   const rejected = []
@@ -282,8 +294,9 @@ export async function outputFinalize(args) {
     readyForDelivery,
     cleanupPlanId: cleanupPlan?.planId,
   })
+  await recordSessionReview(args, { recorded, rejected })
   return {
-    saved: recorded.length > 0,
+    saved: recorded.length > 0 || args.items.length === 0,
     taskId,
     readyForDelivery,
     counts: {
@@ -459,6 +472,10 @@ async function makePlan(operation, items) {
 }
 
 export async function outputClean(args) {
+  return withFileLock(REGISTRY_FILE, () => cleanUnlocked(args))
+}
+
+async function cleanUnlocked(args) {
   ensureDataLocation()
   const dryRun = args.dryRun !== false
   if (dryRun) {
@@ -474,6 +491,7 @@ export async function outputClean(args) {
         const snap = await snapshot(target.absolute, true)
         const classification = classificationFor(target.relative, snap.kind, record, policy)
         if (classification.disposition !== 'disposable') throw new Error(classification.reason)
+        assertRegisteredChildren(target.relative, registry, policy)
         items.push({
           path: target.relative,
           outputId: record?.id,
@@ -517,6 +535,7 @@ export async function outputClean(args) {
     const snap = await snapshot(target.absolute, true)
     const classification = classificationFor(item.path, snap.kind, record, policy)
     if (classification.disposition !== 'disposable') throw new Error(`执行前策略已变化，整批取消：${item.path}`)
+    assertRegisteredChildren(item.path, registry, policy)
     if (snap.fingerprint !== item.fingerprint) throw new Error(`执行前文件已变化，整批取消：${item.path}`)
   }
   const batchId = `batch-${randomUUID().replaceAll('-', '').slice(0, 16)}`
@@ -578,6 +597,10 @@ export async function outputClean(args) {
 }
 
 export async function outputRestore(args) {
+  return withFileLock(REGISTRY_FILE, () => restoreUnlocked(args))
+}
+
+async function restoreUnlocked(args) {
   ensureDataLocation()
   const batchId = safeId(args.batchId || '', 'batch')
   const batch = await readJson(path.join(BATCH_DIR, `${batchId}.json`), null)
@@ -625,6 +648,10 @@ export async function outputRestore(args) {
 }
 
 export async function outputPurge(args) {
+  return withFileLock(REGISTRY_FILE, () => purgeUnlocked(args))
+}
+
+async function purgeUnlocked(args) {
   ensureDataLocation()
   const dryRun = args.dryRun !== false
   if (dryRun) {
@@ -736,6 +763,65 @@ export async function outputPurge(args) {
   const freedBytes = purged.reduce((sum, item) => sum + item.sizeBytes, 0)
   await audit('purge', { planId, batchIds: [...touched], count: purged.length, freedBytes })
   return { dryRun: false, purged: purged.length, freedBytes, paths: purged.map((item) => item.path), permanent: true }
+}
+
+function assertRegisteredChildren(relative, registry, policy) {
+  for (const parent of registry.artifacts) {
+    if (parent.status !== 'active' || !relative.toLowerCase().startsWith(parent.path.toLowerCase() + '/')) continue
+    if (parent.disposition === 'protected' || ['kept', 'deferred'].includes(parent.userReview?.state)) {
+      throw new Error('上级目录被保留或延期：' + parent.path)
+    }
+  }
+  const prefix = relative.toLowerCase() + '/'
+  for (const child of registry.artifacts) {
+    if (child.status !== 'active' || !child.path.toLowerCase().startsWith(prefix)) continue
+    const classification = classificationFor(child.path, child.current?.kind, child, policy)
+    if (classification.disposition !== 'disposable') throw new Error('目录包含尚未同意清理或受保护的登记项：' + child.path)
+  }
+}
+
+export async function outputReview(args = {}) {
+  ensureDataLocation()
+  if (args.action === 'decide') {
+    return withFileLock(REGISTRY_FILE, async () => {
+      if (!['pending', 'deferred', 'kept'].includes(args.decision)) throw new Error('未知审核决定')
+      const registry = await loadRegistry()
+      const target = await resolveExisting(args.path)
+      const record = registry.artifacts.find((item) => item.path === target.relative && item.status === 'active')
+      if (!record || record.disposition === 'protected') throw new Error('受保护产出不属于清理队列')
+      const current = await snapshot(target.absolute, true)
+      if (!args.fingerprint || args.fingerprint !== current.fingerprint || current.fingerprint !== record.current?.fingerprint) {
+        throw new Error('文件内容已变化，请先让 AI 重新登记后审核')
+      }
+      const previousState = record.userReview?.state || 'pending'
+      const children = registry.artifacts.filter((item) => item.status === 'active' && item.disposition !== 'protected' &&
+        item.path.startsWith(record.path + '/') && (item.userReview?.state || 'pending') === previousState)
+      for (const child of children) {
+        const snapshotNow = await snapshot(resolveWorkspace(child.path), true)
+        if (snapshotNow.fingerprint !== child.current?.fingerprint) throw new Error('子项已变化，请重新登记：' + child.path)
+      }
+      record.userReview = { state: args.decision, fingerprint: current.fingerprint, decidedAt: now() }
+      for (const child of children) child.userReview = { ...record.userReview, fingerprint: child.current.fingerprint }
+      await saveRegistry(registry)
+      await audit('review', { path: record.path, decision: args.decision })
+      return { saved: true }
+    })
+  }
+  const registry = await loadRegistry()
+  const items = []
+  let missingCount = 0
+  for (const record of registry.artifacts) {
+    if (record.status !== 'active' || record.disposition === 'protected') continue
+    const exists = await fs.lstat(resolveWorkspace(record.path)).catch(() => null)
+    if (!exists) { missingCount++; continue }
+    const reviewState = record.userReview?.fingerprint === record.current?.fingerprint ? record.userReview.state : 'pending'
+    items.push({ ...publicRecord(record), reviewState, decisionAt: record.userReview?.decidedAt })
+  }
+  const visible = items.filter((item) => !items.some((parent) => parent !== item && parent.disposition === item.disposition &&
+    parent.reviewState === item.reviewState && item.path.startsWith(parent.path + '/')))
+  return { items: visible, pendingCount: visible.filter((i) => i.reviewState === 'pending').length,
+    deferredCount: visible.filter((i) => i.reviewState === 'deferred').length,
+    keptCount: visible.filter((i) => i.reviewState === 'kept').length, missingCount }
 }
 
 export async function outputList(args) {

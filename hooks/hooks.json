@@ -1,0 +1,7 @@
+{
+  "description": "AgentOS 每轮任务结束后提醒 AI 分类产出，并打开累计审核队列。",
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "node \"${PLUGIN_ROOT}/hooks/lifecycle.js\"", "commandWindows": "node \"%PLUGIN_ROOT%/hooks/lifecycle.js\"", "timeout": 10}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "node \"${PLUGIN_ROOT}/hooks/lifecycle.js\"", "commandWindows": "node \"%PLUGIN_ROOT%/hooks/lifecycle.js\"", "timeout": 15, "statusMessage": "登记本轮产出与待清理项"}]}]
+  }
+}

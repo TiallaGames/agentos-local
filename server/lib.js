@@ -2,9 +2,23 @@ import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { realpathSync } from 'node:fs'
 
-export const WORKSPACE_ROOT = path.resolve(process.env.AGENTOS_WORKSPACE_ROOT || process.cwd())
-export const DATA_DIR = path.resolve(process.env.AGENTOS_DATA_DIR || path.join(WORKSPACE_ROOT, '.agentos'))
+function canonicalPath(input) {
+  let current = path.resolve(input)
+  const suffix = []
+  while (true) {
+    try { return path.join(realpathSync.native(current), ...suffix) } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      const parent = path.dirname(current)
+      if (parent === current) throw error
+      suffix.unshift(path.basename(current))
+      current = parent
+    }
+  }
+}
+export const WORKSPACE_ROOT = canonicalPath(process.env.AGENTOS_WORKSPACE_ROOT || process.cwd())
+export const DATA_DIR = canonicalPath(process.env.AGENTOS_DATA_DIR || path.join(WORKSPACE_ROOT, '.agentos'))
 export const PYTHON = process.env.AGENTOS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
 export const now = () => new Date().toISOString()
 
@@ -66,8 +80,10 @@ export async function readJson(file, fallback) {
 export async function writeJsonAtomic(file, value) {
   await fs.mkdir(path.dirname(file), { recursive: true })
   const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`
-  await fs.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
-  await fs.rename(temporary, file)
+  try {
+    await fs.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    await fs.rename(temporary, file)
+  } finally { await fs.rm(temporary, { force: true }).catch(() => {}) }
 }
 
 export async function appendJsonl(file, value) {
